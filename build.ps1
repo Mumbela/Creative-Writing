@@ -235,6 +235,12 @@ function New-Book {
   if (Test-Path -LiteralPath $metadataPath) {
     $metadataText = Get-Content -LiteralPath $metadataPath -Raw
     $metadataText = $metadataText.Replace('Book Title', $BookName)
+    $statement = 'All rights reserved. No part of this publication may be reproduced, distributed, or transmitted in any form or by any means, including photocopying, recording, or other electronic or mechanical methods, without the prior written permission of the publisher, except in the case of brief quotations embodied in critical reviews and certain other noncommercial uses permitted by copyright law.'
+    $metadataText = [regex]::Replace(
+      $metadataText,
+      '(?m)^copyright_statement:\s*".*"$',
+      'copyright_statement: "' + $statement + '"'
+    )
     Set-Content -LiteralPath $metadataPath -Value $metadataText -Encoding utf8
   }
 

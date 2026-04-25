@@ -73,6 +73,8 @@ Recommended fields:
 - `copyright_holder`
 - `copyright_statement`
 
+The `copyright_statement` field is prefilled in the book template with the standard all-rights-reserved notice.
+
 If `cover.jpg` exists, it is used for the cover page image. If not, the cover page is generated from the metadata fields above.
 
 ## Build The Books

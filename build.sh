@@ -8,6 +8,28 @@ TEMPLATES_DIR="$ROOT_DIR/templates"
 SCRIPTS_DIR="$ROOT_DIR/scripts"
 FRONT_MATTER_DIR="$TEMPLATES_DIR/front_matter"
 BACK_MATTER_DIR="$TEMPLATES_DIR/back_matter"
+COMMAND="${1:-Build}"
+if [[ $# -gt 0 ]]; then
+  shift
+fi
+BOOK_NAME=""
+CLEAN=false
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -Name|--name)
+      BOOK_NAME="${2:-}"
+      shift 2
+      ;;
+    -Clean|--clean)
+      CLEAN=true
+      shift
+      ;;
+    *)
+      shift
+      ;;
+  esac
+done
 
 log() {
   printf '%s\n' "$1"
@@ -17,12 +39,54 @@ warn() {
   printf 'Warning: %s\n' "$1" >&2
 }
 
+new_book() {
+  local book_name="$1"
+  if [[ -z "$book_name" ]]; then
+    printf 'Please provide a book name with -Name.\n' >&2
+    exit 1
+  fi
+
+  local template_book_dir="$DRAFTS_DIR/book_template"
+  if [[ ! -d "$template_book_dir" ]]; then
+    printf 'Template directory not found: %s\n' "$template_book_dir" >&2
+    exit 1
+  fi
+
+  local target_book_dir="$DRAFTS_DIR/$book_name"
+  if [[ -e "$target_book_dir" ]]; then
+    printf 'Target directory already exists: %s\n' "$target_book_dir" >&2
+    exit 1
+  fi
+
+  cp -R "$template_book_dir" "$target_book_dir"
+
+  local metadata_path="$target_book_dir/metadata.yml"
+  if [[ -f "$metadata_path" ]]; then
+    local tmp_metadata
+    tmp_metadata="$(mktemp)"
+    awk -v book_name="$book_name" '
+      {
+        gsub(/Book Title/, book_name)
+        print
+      }
+    ' "$metadata_path" > "$tmp_metadata"
+    mv "$tmp_metadata" "$metadata_path"
+  fi
+
+  printf 'Created new book at %s\n' "$target_book_dir"
+}
+
 require_cmd() {
   if ! command -v "$1" >/dev/null 2>&1; then
     printf 'Required command not found: %s\n' "$1" >&2
     exit 1
   fi
 }
+
+if [[ "$COMMAND" == "NewBook" ]]; then
+  new_book "$BOOK_NAME"
+  exit 0
+fi
 
 safe_name() {
   local value="$1"

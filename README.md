@@ -4,7 +4,7 @@ A modular, version-controlled system for drafting multiple novels at once using 
 
 Each book lives in its own folder under `drafts/`. The `book_template` folder is the starter template for new books and is never built directly.
 
-Outputs:
+## Outputs
 - DOCX
 - PDF with clickable TOC and bookmarks
 - Optimized PDF
@@ -31,27 +31,39 @@ Outputs:
 - PowerShell on Windows
 - Bash on macOS/Linux
 
-Check your tools:
+## Check Your Tools
+Windows PowerShell:
+```powershell
+pandoc --version
+xelatex --version
+gswin64c --version
+```
+
+macOS/Linux:
 ```bash
 pandoc --version
 xelatex --version
 gs --version
 ```
 
-On Windows:
+## Create A Book
+Windows PowerShell:
 ```powershell
-gswin64c --version
+./build.ps1 NewBook -Name "My Novel"
 ```
 
-## Create A Book
-1. Review `drafts/book_template/` to see the starter layout.
-2. Create a new book folder from the template:
-   - Windows PowerShell: `./build.ps1 NewBook -Name "My Novel"`
-   - Or use the shortcut wrapper: `./scripts/new_book.ps1 -Name "My Novel"`
-3. Add your chapter files to `drafts/my-novel/chapters/`.
-4. Edit `drafts/my-novel/metadata.yml` with the book title and author details.
-5. Write your synopsis in `drafts/my-novel/notes/synopsis.md`.
-6. Optionally add `drafts/my-novel/cover.jpg` if you want an image cover.
+macOS/Linux:
+```bash
+./build.sh NewBook -Name "My Novel"
+```
+
+The new book is created from `drafts/book_template/`.
+
+## Write The Book
+1. Add chapter files to `drafts/my-novel/chapters/`.
+2. Edit `drafts/my-novel/metadata.yml` with the title and author details.
+3. Write your synopsis in `drafts/my-novel/notes/synopsis.md`.
+4. Optionally add `drafts/my-novel/cover.jpg` if you want an image cover.
 
 ## Writing Rules
 - Keep each novel in its own folder under `drafts/`.
@@ -79,24 +91,19 @@ The `copyright_statement` field is prefilled in the book template with the stand
 If `cover.jpg` exists, it is used for the cover page image. If not, the cover page is generated from the metadata fields above.
 
 ## Build The Books
-Run the build command from the repo root:
+Windows PowerShell:
 ```powershell
 ./build.ps1
 ```
 
-On macOS/Linux:
+macOS/Linux:
 ```bash
 ./build.sh
 ```
 
 The build scans every folder in `drafts/` except `book_template`, builds each book separately, and writes output to `build/<book-folder>/`.
 
-If a book’s inputs have not changed since the last successful build, that book is skipped automatically.
-
-If you want to create a new book from the same entrypoint, use:
-```powershell
-./build.ps1 NewBook -Name "My Novel"
-```
+If a book's inputs have not changed since the last successful build, that book is skipped automatically.
 
 ## Build Outputs
 Each book produces:

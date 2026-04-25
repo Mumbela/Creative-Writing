@@ -1,0 +1,18 @@
+# Build outputs
+build/
+build/**/*.docx
+build/**/*.pdf
+build/**/*.md
+
+# Ignore Desktop.ini files
+*.ini
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# VS Code temp
+.vscode/*.log
+
+# Ignore word temp files
+~$*

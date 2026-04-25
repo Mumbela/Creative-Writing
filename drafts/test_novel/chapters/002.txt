@@ -1,0 +1,5 @@
+Chapter 2
+
+This plain-text chapter checks that .txt files are included alongside Markdown.
+
+The build should keep this book isolated from every other folder in drafts.

@@ -1,0 +1,10 @@
+book_title: "Test Novel"
+book_title_continuation: ""
+book_caption: "A dummy book used to verify the build pipeline"
+sub_title: "Smoke test edition"
+completion_date: "25 April 2026"
+author_name: "Codex"
+
+copyright_year: "2026"
+copyright_holder: "Codex"
+copyright_statement: "Sample text for build verification only."

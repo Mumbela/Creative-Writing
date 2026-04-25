@@ -1,4 +1,11 @@
 param(
+  [Parameter(Position = 0)]
+  [ValidateSet('Build', 'NewBook')]
+  [string]$Command = 'Build',
+
+  [Parameter(Position = 1)]
+  [string]$Name,
+
   [switch]$Clean
 )
 
@@ -107,6 +114,35 @@ function Get-ChapterFiles {
       $_.Name -notin @('metadata.yml', 'metadata.yaml', 'cover.jpg', 'cover.jpeg', 'cover.png')
     } |
     Sort-Object Name
+}
+
+function New-Book {
+  param([string]$BookName)
+
+  if ([string]::IsNullOrWhiteSpace($BookName)) {
+    throw 'Please provide a book name with -Name.'
+  }
+
+  $templateBookDir = Join-Path $DraftsDir 'book_template'
+  if (-not (Test-Path -LiteralPath $templateBookDir)) {
+    throw "Template directory not found: $templateBookDir"
+  }
+
+  $targetBookDir = Join-Path $DraftsDir $BookName
+  if (Test-Path -LiteralPath $targetBookDir) {
+    throw "Target directory already exists: $targetBookDir"
+  }
+
+  Copy-Item -LiteralPath $templateBookDir -Destination $targetBookDir -Recurse
+
+  $metadataPath = Join-Path $targetBookDir 'metadata.yml'
+  if (Test-Path -LiteralPath $metadataPath) {
+    $metadataText = Get-Content -LiteralPath $metadataPath -Raw
+    $metadataText = $metadataText.Replace('Book Title', $BookName)
+    Set-Content -LiteralPath $metadataPath -Value $metadataText -Encoding utf8
+  }
+
+  Write-Host "Created new book at $targetBookDir"
 }
 
 function New-CoverMarkdown {
@@ -249,6 +285,11 @@ function Optimize-Pdf {
   if ($LASTEXITCODE -ne 0) {
     throw "Ghostscript failed while writing '$PdfaPdf'."
   }
+}
+
+if ($Command -eq 'NewBook') {
+  New-Book -BookName $Name
+  exit 0
 }
 
 Assert-Command 'pandoc'

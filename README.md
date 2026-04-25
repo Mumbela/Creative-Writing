@@ -46,7 +46,8 @@ gswin64c --version
 ## Create A Book
 1. Review `drafts/book_template/` to see the starter layout.
 2. Create a new book folder from the template:
-   - Windows PowerShell: `./scripts/new_book.ps1 -Name my-novel`
+   - Windows PowerShell: `./build.ps1 NewBook -Name "My Novel"`
+   - Or use the shortcut wrapper: `./scripts/new_book.ps1 -Name "My Novel"`
 3. Add your chapter files to `drafts/my-novel/chapters/`.
 4. Edit `drafts/my-novel/metadata.yml` with the book title and author details.
 5. Optionally add `drafts/my-novel/cover.jpg` if you want an image cover.
@@ -85,6 +86,11 @@ On macOS/Linux:
 ```
 
 The build scans every folder in `drafts/` except `book_template`, builds each book separately, and writes output to `build/<book-folder>/`.
+
+If you want to create a new book from the same entrypoint, use:
+```powershell
+./build.ps1 NewBook -Name "My Novel"
+```
 
 ## Build Outputs
 Each book produces:

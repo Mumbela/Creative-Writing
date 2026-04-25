@@ -116,6 +116,102 @@ function Get-ChapterFiles {
     Sort-Object Name
 }
 
+function Get-BookInputs {
+  param([string]$BookDir)
+
+  $inputs = @()
+
+  $metadataPath = @(
+    (Join-Path $BookDir 'metadata.yml'),
+    (Join-Path $BookDir 'metadata.yaml')
+  ) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+
+  if ($metadataPath) {
+    $inputs += $metadataPath
+  }
+
+  $coverPath = Join-Path $BookDir 'cover.jpg'
+  if (Test-Path -LiteralPath $coverPath) {
+    $inputs += $coverPath
+  }
+
+  $chapterFiles = Get-ChapterFiles $BookDir
+  $inputs += $chapterFiles.FullName
+
+  $inputs += (Join-Path $FrontMatterDir '00_cover.md')
+  $inputs += (Join-Path $FrontMatterDir '01_copyright.md')
+  $inputs += (Join-Path $FrontMatterDir '02_toc.md')
+  $inputs += (Join-Path $BackMatterDir '999_endnotes.md')
+  $inputs += (Join-Path $ScriptsDir 'replace_vars.lua')
+
+  return $inputs | Where-Object { $_ } | Sort-Object -Unique
+}
+
+function Get-FileSignature {
+  param([string]$Path)
+
+  $relative = $Path.Replace($Root + [IO.Path]::DirectorySeparatorChar, '')
+  if ($relative -eq $Path) {
+    $relative = $Path.Replace($Root + '/', '')
+  }
+  $relative = $relative.Replace([IO.Path]::DirectorySeparatorChar, '/')
+  $relative = $relative.TrimStart('/')
+  $hash = (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
+  return "$relative|$hash"
+}
+
+function Get-BookSignature {
+  param([string]$BookDir)
+
+  $inputs = Get-BookInputs $BookDir
+  if (-not $inputs -or $inputs.Count -eq 0) {
+    return ''
+  }
+
+  $signatureLines = foreach ($input in $inputs) {
+    if (Test-Path -LiteralPath $input) {
+      Get-FileSignature $input
+    }
+  }
+
+  return ($signatureLines -join [Environment]::NewLine)
+}
+
+function Get-SignaturePath {
+  param([string]$OutputDir)
+  return (Join-Path $OutputDir '.build.signature')
+}
+
+function Test-BookNeedsBuild {
+  param(
+    [string]$BookDir,
+    [string[]]$OutputFiles
+  )
+
+  $missingOutput = $false
+  $outputTimes = @()
+  foreach ($outputFile in $OutputFiles) {
+    if (-not (Test-Path -LiteralPath $outputFile)) {
+      $missingOutput = $true
+      break
+    }
+    $outputTimes += (Get-Item -LiteralPath $outputFile).LastWriteTimeUtc
+  }
+
+  if ($missingOutput) {
+    return $true
+  }
+
+  $inputs = Get-BookInputs $BookDir
+  if (-not $inputs -or $inputs.Count -eq 0) {
+    return $true
+  }
+
+  $latestInput = ($inputs | ForEach-Object { (Get-Item -LiteralPath $_).LastWriteTimeUtc } | Measure-Object -Maximum).Maximum
+  $oldestOutput = ($outputTimes | Measure-Object -Minimum).Minimum
+  return ($latestInput -gt $oldestOutput)
+}
+
 function New-Book {
   param([string]$BookName)
 
@@ -176,12 +272,12 @@ function New-CoverMarkdown {
     $contentLines += ''
   }
 
-  $contentLines += '# {{book_title}}'
+  $contentLines += '{{book_title}}'
   if ($titleContinuation) {
-    $contentLines += '## {{book_title_continuation}}'
+    $contentLines += '{{book_title_continuation}}'
   }
   if ($subtitle) {
-    $contentLines += '## {{sub_title}}'
+    $contentLines += '{{sub_title}}'
   }
   if ($caption) {
     $contentLines += '{{book_caption}}'
@@ -322,7 +418,18 @@ foreach ($bookDirInfo in $bookDirs) {
 
   $metadata = Read-MetadataFile $metadataPath
   $bookTitle = if ($metadata.book_title) { $metadata.book_title } else { $bookDirInfo.Name }
+  $safeTitle = Get-SafeFileName $bookTitle
   $outputBookDir = Join-Path $BuildDir $bookDirInfo.Name
+  $docxPath = Join-Path $outputBookDir ($safeTitle + '.docx')
+  $pdfPath = Join-Path $outputBookDir ($safeTitle + '_full.pdf')
+  $optimizedPdfPath = Join-Path $outputBookDir ($safeTitle + '_full_optimized.pdf')
+  $pdfaPath = Join-Path $outputBookDir ($safeTitle + '_full_PDFA.pdf')
+
+  $needsBuild = Test-BookNeedsBuild -BookDir $bookDir -OutputFiles @($docxPath, $pdfPath, $optimizedPdfPath, $pdfaPath)
+  if (-not $needsBuild) {
+    Write-Info "Skipping '$($bookDirInfo.Name)' because nothing changed."
+    continue
+  }
 
   if (Test-Path -LiteralPath $outputBookDir) {
     Remove-Item -LiteralPath $outputBookDir -Recurse -Force
@@ -348,12 +455,6 @@ foreach ($bookDirInfo in $bookDirs) {
   $inputs += $frontMatter
   $inputs += ($chapterFiles.FullName)
   $inputs += $backMatter
-
-  $safeTitle = Get-SafeFileName $bookTitle
-  $docxPath = Join-Path $outputBookDir ($safeTitle + '.docx')
-  $pdfPath = Join-Path $outputBookDir ($safeTitle + '_full.pdf')
-  $optimizedPdfPath = Join-Path $outputBookDir ($safeTitle + '_full_optimized.pdf')
-  $pdfaPath = Join-Path $outputBookDir ($safeTitle + '_full_PDFA.pdf')
 
   Write-Info "Building '$bookTitle' -> $outputBookDir"
   Invoke-PandocBuild -Inputs $inputs -MetadataFile $metadataPath -LuaFilter (Join-Path $ScriptsDir 'replace_vars.lua') -OutputFile $docxPath -ResourcePath $bookDir

@@ -50,7 +50,8 @@ gswin64c --version
    - Or use the shortcut wrapper: `./scripts/new_book.ps1 -Name "My Novel"`
 3. Add your chapter files to `drafts/my-novel/chapters/`.
 4. Edit `drafts/my-novel/metadata.yml` with the book title and author details.
-5. Optionally add `drafts/my-novel/cover.jpg` if you want an image cover.
+5. Write your synopsis in `drafts/my-novel/notes/synopsis.md`.
+6. Optionally add `drafts/my-novel/cover.jpg` if you want an image cover.
 
 ## Writing Rules
 - Keep each novel in its own folder under `drafts/`.
@@ -86,6 +87,8 @@ On macOS/Linux:
 ```
 
 The build scans every folder in `drafts/` except `book_template`, builds each book separately, and writes output to `build/<book-folder>/`.
+
+If a book’s inputs have not changed since the last successful build, that book is skipped automatically.
 
 If you want to create a new book from the same entrypoint, use:
 ```powershell

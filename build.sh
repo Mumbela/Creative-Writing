@@ -94,6 +94,112 @@ chapter_files() {
   fi
 }
 
+book_signature_inputs() {
+  local book_dir="$1"
+  book_dir="${book_dir%/}"
+  local chapter_dir="$book_dir/chapters"
+  local files=()
+
+  if [[ -f "$book_dir/metadata.yml" ]]; then
+    files+=("$book_dir/metadata.yml")
+  elif [[ -f "$book_dir/metadata.yaml" ]]; then
+    files+=("$book_dir/metadata.yaml")
+  fi
+
+  if [[ -f "$book_dir/cover.jpg" ]]; then
+    files+=("$book_dir/cover.jpg")
+  fi
+
+  if [[ -d "$chapter_dir" ]]; then
+    while IFS= read -r file; do
+      files+=("$file")
+    done < <(find "$chapter_dir" -maxdepth 1 -type f \( -name '*.md' -o -name '*.txt' \) | sort)
+  else
+    while IFS= read -r file; do
+      files+=("$file")
+    done < <(find "$book_dir" -maxdepth 1 -type f \( -name '*.md' -o -name '*.txt' \) \
+      ! -name 'metadata.yml' ! -name 'metadata.yaml' ! -name 'cover.jpg' ! -name 'cover.jpeg' ! -name 'cover.png' | sort)
+  fi
+
+  files+=(
+    "$FRONT_MATTER_DIR/00_cover.md"
+    "$FRONT_MATTER_DIR/01_copyright.md"
+    "$FRONT_MATTER_DIR/02_toc.md"
+    "$BACK_MATTER_DIR/999_endnotes.md"
+    "$SCRIPTS_DIR/replace_vars.lua"
+  )
+
+  printf '%s\n' "${files[@]}"
+}
+
+hash_file() {
+  local file="$1"
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum "$file" | awk '{print $1}'
+  else
+    shasum -a 256 "$file" | awk '{print $1}'
+  fi
+}
+
+book_signature() {
+  local book_dir="$1"
+  local signature=""
+  local file
+  while IFS= read -r file; do
+    [[ -f "$file" ]] || continue
+    rel_path="${file#"$ROOT_DIR"/}"
+    rel_path="${rel_path#/}"
+    signature+="${rel_path}|$(hash_file "$file")"$'\n'
+  done < <(book_signature_inputs "$book_dir")
+  printf '%s' "$signature"
+}
+
+signature_path() {
+  local output_dir="$1"
+  printf '%s/.build.signature' "$output_dir"
+}
+
+file_mtime_epoch() {
+  local file="$1"
+  if stat -c %Y "$file" >/dev/null 2>&1; then
+    stat -c %Y "$file"
+  else
+    stat -f %m "$file"
+  fi
+}
+
+needs_build() {
+  local book_dir="$1"
+  shift
+
+  local output_file
+  for output_file in "$@"; do
+    [[ -f "$output_file" ]] || return 0
+  done
+
+  local latest_input=0
+  local input_file
+  while IFS= read -r input_file; do
+    [[ -f "$input_file" ]] || continue
+    local input_mtime
+    input_mtime="$(file_mtime_epoch "$input_file")"
+    if [[ "$input_mtime" -gt "$latest_input" ]]; then
+      latest_input="$input_mtime"
+    fi
+  done < <(book_signature_inputs "$book_dir")
+
+  local oldest_output=
+  local output_mtime
+  for output_file in "$@"; do
+    output_mtime="$(file_mtime_epoch "$output_file")"
+    if [[ -z "$oldest_output" || "$output_mtime" -lt "$oldest_output" ]]; then
+      oldest_output="$output_mtime"
+    fi
+  done
+
+  [[ "$latest_input" -gt "$oldest_output" ]]
+}
+
 make_cover_file() {
   local book_dir="$1"
   local output_dir="$2"
@@ -114,9 +220,9 @@ make_cover_file() {
     if [[ -f "$book_dir/cover.jpg" ]]; then
       printf '![%s](cover.jpg)\n\n' "$title"
     fi
-    printf '# {{book_title}}\n'
-    if [[ -n "$title_continuation" ]]; then printf '## {{book_title_continuation}}\n'; fi
-    if [[ -n "$subtitle" ]]; then printf '## {{sub_title}}\n'; fi
+    printf '{{book_title}}\n'
+    if [[ -n "$title_continuation" ]]; then printf '{{book_title_continuation}}\n'; fi
+    if [[ -n "$subtitle" ]]; then printf '{{sub_title}}\n'; fi
     if [[ -n "$caption" ]]; then printf '{{book_caption}}\n'; fi
     if [[ -n "$completion_date" ]]; then printf 'Completed on: {{completion_date}}\n'; fi
     if [[ -n "$author_name" ]]; then printf 'Author: {{author_name}}\n'; fi
@@ -164,6 +270,7 @@ if [[ ${#book_dirs[@]} -eq 0 ]]; then
 fi
 
 built_any=0
+had_buildable=0
 for book_dir in "${book_dirs[@]}"; do
   book_name="$(basename "$book_dir")"
   [[ "$book_name" == "book_template" || "$book_name" == .* ]] && continue
@@ -178,6 +285,7 @@ for book_dir in "${book_dirs[@]}"; do
     continue
   fi
 
+  had_buildable=1
   book_title="$(metadata_value book_title "$metadata_path")"
   if [[ -z "$book_title" ]]; then
     book_title="$book_name"
@@ -187,7 +295,18 @@ for book_dir in "${book_dirs[@]}"; do
   caption="$(metadata_value book_caption "$metadata_path")"
   completion_date="$(metadata_value completion_date "$metadata_path")"
   author_name="$(metadata_value author_name "$metadata_path")"
+  safe_title="$(safe_name "$book_title")"
   output_dir="$BUILD_DIR/$book_name"
+  docx_path="$output_dir/$safe_title.docx"
+  pdf_path="$output_dir/${safe_title}_full.pdf"
+  optimized_pdf_path="$output_dir/${safe_title}_full_optimized.pdf"
+  pdfa_path="$output_dir/${safe_title}_full_PDFA.pdf"
+
+  if [[ -d "$output_dir" ]] && ! needs_build "$book_dir" "$docx_path" "$pdf_path" "$optimized_pdf_path" "$pdfa_path"; then
+    log "Skipping '$book_name' because nothing changed."
+    continue
+  fi
+
   rm -rf "$output_dir"
   mkdir -p "$output_dir"
 
@@ -212,12 +331,6 @@ for book_dir in "${book_dirs[@]}"; do
   inputs+=("${chapters[@]}")
   inputs+=("$BACK_MATTER_DIR/999_endnotes.md")
 
-  safe_title="$(safe_name "$book_title")"
-  docx_path="$output_dir/$safe_title.docx"
-  pdf_path="$output_dir/${safe_title}_full.pdf"
-  optimized_pdf_path="$output_dir/${safe_title}_full_optimized.pdf"
-  pdfa_path="$output_dir/${safe_title}_full_PDFA.pdf"
-
   log "Building '$book_title' -> $output_dir"
   pandoc --from markdown --lua-filter "$SCRIPTS_DIR/replace_vars.lua" --metadata-file "$metadata_path" --resource-path "$book_dir" --output "$docx_path" "${inputs[@]}"
   pandoc --from markdown --lua-filter "$SCRIPTS_DIR/replace_vars.lua" --metadata-file "$metadata_path" --resource-path "$book_dir" --pdf-engine xelatex --output "$pdf_path" "${inputs[@]}"
@@ -227,6 +340,8 @@ for book_dir in "${book_dirs[@]}"; do
   built_any=1
 done
 
-if [[ "$built_any" -eq 0 ]]; then
+if [[ "$built_any" -eq 0 && "$had_buildable" -eq 1 ]]; then
+  log "All books are up to date."
+elif [[ "$had_buildable" -eq 0 ]]; then
   warn "No buildable book directories found under '$DRAFTS_DIR'."
 fi

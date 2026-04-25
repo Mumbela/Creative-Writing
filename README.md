@@ -55,7 +55,7 @@ gswin64c --version
 
 ## Writing Rules
 - Keep each novel in its own folder under `drafts/`.
-- Chapter files are compiled in filename order, so use names like `001.md`, `002.md`, and so on.
+- Chapter files are compiled in filename order, so use `000.md` for an optional prologue, `001.md`, `002.md`, and `998.md` for an optional epilogue.
 - You can use Markdown (`.md`) or plain text (`.txt`) files for chapters.
 - Keep `metadata.yml` in the root of each book folder.
 

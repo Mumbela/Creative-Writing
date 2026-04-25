@@ -237,6 +237,21 @@ make_cover_file() {
   printf '%s\n' "$tmp_file"
 }
 
+make_page_break_file() {
+  local output_dir="$1"
+  local tmp_file
+  tmp_file="$(mktemp "$output_dir/page-break-XXXXXX.md")"
+  {
+    printf '```{=latex}\n'
+    printf '\\clearpage\n'
+    printf '```\n'
+    printf '```{=openxml}\n'
+    printf '<w:p><w:r><w:br w:type="page"/></w:r></w:p>\n'
+    printf '```\n'
+  } >"$tmp_file"
+  printf '%s\n' "$tmp_file"
+}
+
 optimize_pdf() {
   local input_pdf="$1"
   local optimized_pdf="$2"
@@ -322,13 +337,19 @@ for book_dir in "${book_dirs[@]}"; do
   fi
 
   cover_file="$(make_cover_file "$book_dir" "$output_dir" "$book_title" "$book_title_continuation" "$subtitle" "$caption" "$completion_date" "$author_name")"
+  page_break_file="$(make_page_break_file "$output_dir")"
 
   inputs=(
     "$cover_file"
     "$FRONT_MATTER_DIR/01_copyright.md"
     "$FRONT_MATTER_DIR/02_toc.md"
   )
-  inputs+=("${chapters[@]}")
+  for ((i = 0; i < ${#chapters[@]}; i++)); do
+    if [[ "$i" -gt 0 ]]; then
+      inputs+=("$page_break_file")
+    fi
+    inputs+=("${chapters[$i]}")
+  done
   inputs+=("$BACK_MATTER_DIR/999_endnotes.md")
 
   log "Building '$book_title' -> $output_dir"
@@ -337,6 +358,7 @@ for book_dir in "${book_dirs[@]}"; do
   optimize_pdf "$pdf_path" "$optimized_pdf_path" "$pdfa_path"
 
   rm -f "$cover_file"
+  rm -f "$page_break_file"
   built_any=1
 done
 

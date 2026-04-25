@@ -311,6 +311,22 @@ function New-CoverMarkdown {
   return $tmp
 }
 
+function New-PageBreakMarkdown {
+  param([string]$OutputDir)
+
+  $tmp = Join-Path $OutputDir ("page-break-{0}.md" -f ([Guid]::NewGuid().ToString('N')))
+  $contentLines = @(
+    '```{=latex}',
+    '\clearpage',
+    '```',
+    '```{=openxml}',
+    '<w:p><w:r><w:br w:type="page"/></w:r></w:p>',
+    '```'
+  )
+  ($contentLines -join [Environment]::NewLine) | Set-Content -LiteralPath $tmp -Encoding utf8
+  return $tmp
+}
+
 function Invoke-PandocBuild {
   param(
     [string[]]$Inputs,
@@ -456,10 +472,16 @@ foreach ($bookDirInfo in $bookDirs) {
     (Join-Path $FrontMatterDir '02_toc.md')
   )
   $backMatter = Join-Path $BackMatterDir '999_endnotes.md'
+  $pageBreakFile = New-PageBreakMarkdown -OutputDir $outputBookDir
 
   $inputs = @()
   $inputs += $frontMatter
-  $inputs += ($chapterFiles.FullName)
+  for ($i = 0; $i -lt $chapterFiles.Count; $i++) {
+    if ($i -gt 0) {
+      $inputs += $pageBreakFile
+    }
+    $inputs += $chapterFiles[$i].FullName
+  }
   $inputs += $backMatter
 
   Write-Info "Building '$bookTitle' -> $outputBookDir"
@@ -468,4 +490,5 @@ foreach ($bookDirInfo in $bookDirs) {
   Optimize-Pdf -InputPdf $pdfPath -OptimizedPdf $optimizedPdfPath -PdfaPdf $pdfaPath
 
   Remove-Item -LiteralPath $coverFile -Force -ErrorAction SilentlyContinue
+  Remove-Item -LiteralPath $pageBreakFile -Force -ErrorAction SilentlyContinue
 }

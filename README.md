@@ -57,6 +57,7 @@ gswin64c --version
 - Keep each novel in its own folder under `drafts/`.
 - Chapter files are compiled in filename order, so use `000.md` for an optional prologue, `001.md`, `002.md`, and `998.md` for an optional epilogue.
 - You can use Markdown (`.md`) or plain text (`.txt`) files for chapters.
+- The build inserts page breaks automatically, so you do not need to copy LaTeX or OpenXML page-break snippets into each chapter.
 - Keep `metadata.yml` in the root of each book folder.
 
 ## Metadata
